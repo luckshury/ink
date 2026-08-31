@@ -393,8 +393,8 @@ var inkColor="#ffffff";var r,e,t,a=r=>e=>{var t=Y(K(e));for(let a=0;a<K(e);a++)t
     Z = o;
     var raw = String(Z).trim().replace(/\s+/g, " ");
     if (!raw) return;
-    var canvasW = lr.width.baseVal.value;
-    var canvasH = lr.height.baseVal.value;
+    var canvasW = lr.clientWidth || 1240;
+    var canvasH = lr.clientHeight || 600;
     var sizeMul = parseFloat(ar("size-slider").value) || 1;
     var colPct = parseFloat(ar("col-slider").value);
     if (!(colPct > 0)) colPct = 100;
@@ -429,7 +429,7 @@ var inkColor="#ffffff";var r,e,t,a=r=>e=>{var t=Y(K(e));for(let a=0;a<K(e);a++)t
       var cc = encodeText(cstr);
       er = A(cc);
       var h = makeState(K(cc) + 1, styleIdx);
-      d = 0;
+      var stepCount = 0;
       r = 0;
       e = false;
       var pp = [Y([0, 0, 1])];
@@ -441,8 +441,8 @@ var inkColor="#ffffff";var r,e,t,a=r=>e=>{var t=Y(K(e));for(let a=0;a<K(e);a++)t
           var out = L(last, st);
           var delta = out[0], stop = out[1];
           st = out[2];
-          d += 1;
-          if (d > 40 * nchars || stop > 0.5) {
+          stepCount += 1;
+          if (stepCount > 40 * nchars || stop > 0.5) {
             S(ww);
             lineIdx += 1;
             runLine();

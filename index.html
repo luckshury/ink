@@ -196,6 +196,25 @@ input[type=range]::-moz-range-track {
   white-space: nowrap;
 }
 #draw-button:hover { background: #141414; }
+
+.align-group { gap: 0; }
+.align-btn {
+  min-width: 36px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  color: var(--mute);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.align-btn + .align-btn { border-left: none; }
+.align-btn.is-active {
+  background: var(--cream);
+  color: var(--bg);
+  border-color: var(--cream);
+}
+
 @media only screen and (max-width: 800px) {
   #chrome-top { align-items: flex-start; }
   #control-panel { flex-direction: column; align-items: flex-end; }
@@ -239,6 +258,19 @@ input[type=range]::-moz-range-track {
         <option value="11">8</option>
         <option value="21">9</option>
       </select>
+    </div>
+    <div class="control-container">
+      <div class="label">Size</div>
+      <div class="range-container"><input id="size-slider" type="range" min="0.4" max="2.2" value="1" step="0.05"></div>
+    </div>
+    <div class="control-container">
+      <div class="label">Wrap</div>
+      <div class="range-container"><input id="col-slider" type="range" min="30" max="100" value="100" step="1"></div>
+    </div>
+    <div class="control-container align-group">
+      <button type="button" class="align-btn" data-align="left">L</button>
+      <button type="button" class="align-btn is-active" data-align="center">C</button>
+      <button type="button" class="align-btn" data-align="right">R</button>
     </div>
     <div class="control-container ink-colors">
       <button type="button" id="ink-white" class="ink-swatch is-active">White</button>
@@ -301,6 +333,133 @@ var inkColor="#ffffff";var r,e,t,a=r=>e=>{var t=Y(K(e));for(let a=0;a<K(e);a++)t
     if (e.key === "w" || e.key === "W") setWhite();
     if (e.key === "b" || e.key === "B") setBlack();
   });
+
+
+  var align = "center";
+  var alignBtns = document.querySelectorAll(".align-btn");
+  alignBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      align = b.getAttribute("data-align");
+      alignBtns.forEach(function (x) { x.classList.toggle("is-active", x === b); });
+    });
+  });
+
+  function estW(str, scale) { return 8.2 * str.length * scale; }
+  function scaleFor(str, canvasW, sizeMul) {
+    var n = Math.max(1, str.length);
+    var v = Math.min(105 / n, 11);
+    v *= canvasW / 1240;
+    return v * sizeMul;
+  }
+  function lineH(sc) { return Math.max(52, 56 * sc); }
+  function wrapLines(raw, colW, canvasW, sizeMul) {
+    var words = raw.split(" ");
+    var lines = [];
+    var cur = "";
+    for (var i = 0; i < words.length; i++) {
+      var trial = cur ? cur + " " + words[i] : words[i];
+      if (cur && estW(trial, scaleFor(trial, canvasW, sizeMul)) > colW) {
+        lines.push(cur);
+        cur = words[i];
+      } else cur = trial;
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [raw];
+  }
+
+  function makeState(len, styleIdx) {
+    var tt = [10, len], aa = Y(tt[0] * tt[1]);
+    for (var rr = 0; rr < tt[0]; rr++) for (var ee = 0; ee < tt[1]; ee++) aa[rr * tt[1] + ee] = ee - 0.5;
+    var ll = $.g, oo = O(ll, 64 * styleIdx, 64 * (styleIdx + 1)), nn = $.k, vv = $.R;
+    oo = u(m(oo, nn), vv);
+    return { a: $.d, b: $.o, c: $.e, d: $.m, e: $.x, f: $.a, w: $.T, k: Y(10), u: aa, z: oo };
+  }
+
+  function encodeText(str) {
+    var e = str.split("").map(function (ch) { return ch in H ? H[ch] : 1; });
+    e = [2].concat(e, [3]);
+    return Y(e);
+  }
+
+  E = function () {
+    if (null != rr) window.cancelAnimationFrame(rr);
+    while (lr.lastChild) lr.removeChild(lr.lastChild);
+    r = 0; e = false;
+    var styleIdx;
+    if (or.value === "-") styleIdx = W((K($.g) / 64) * R());
+    else styleIdx = parseInt(or.value, 10);
+    var o = ar("text-input").value;
+    ar("export-bar").style.display = "flex";
+    Z = o;
+    var raw = String(Z).trim().replace(/\s+/g, " ");
+    if (!raw) return;
+    var canvasW = lr.width.baseVal.value;
+    var canvasH = lr.height.baseVal.value;
+    var sizeMul = parseFloat(ar("size-slider").value) || 1;
+    var colPct = parseFloat(ar("col-slider").value);
+    if (!(colPct > 0)) colPct = 100;
+    var pad = 28;
+    var colW = Math.max(80, (canvasW - 2 * pad) * (colPct / 100));
+    var lines = wrapLines(raw, colW, canvasW, sizeMul);
+    var scales = lines.map(function (ln) { return scaleFor(ln, canvasW, sizeMul); });
+    var totalH = 0;
+    for (var i = 0; i < scales.length; i++) totalH += lineH(scales[i]);
+    var y0 = (canvasH - totalH) / 2 + (scales[0] || 1) * 18;
+    var colLeft = pad;
+    if (align === "center") colLeft = (canvasW - colW) / 2;
+    if (align === "right") colLeft = canvasW - colW - pad;
+
+    var lineIdx = 0;
+    function startXFor(line, sc) {
+      var w = estW(line, sc);
+      if (align === "left") return colLeft;
+      if (align === "right") return colLeft + Math.max(0, colW - w);
+      return colLeft + Math.max(0, (colW - w) / 2);
+    }
+
+    function runLine() {
+      if (lineIdx >= lines.length) return;
+      var cstr = lines[lineIdx];
+      var nchars = K(cstr);
+      var vscale = scales[lineIdx];
+      t = vscale;
+      var f0 = startXFor(cstr, vscale);
+      var s0 = y0;
+      for (var k = 0; k < lineIdx; k++) s0 += lineH(scales[k]);
+      var cc = encodeText(cstr);
+      er = A(cc);
+      var h = makeState(K(cc) + 1, styleIdx);
+      d = 0;
+      r = 0;
+      e = false;
+      var pp = [Y([0, 0, 1])];
+      var ww = [Y([f0, s0, 1])];
+      var tick = function (st, seq) {
+        var steps = Math.round(parseFloat(vr.value));
+        for (var i = 0; i < steps; i++) {
+          var last = seq[K(seq) - 1];
+          var out = L(last, st);
+          var delta = out[0], stop = out[1];
+          st = out[2];
+          d += 1;
+          if (d > 40 * nchars || stop > 0.5) {
+            S(ww);
+            lineIdx += 1;
+            runLine();
+            return;
+          }
+          seq.push(delta);
+          var nx = Y([ww[K(ww) - 1][0] + vscale * delta[0], ww[K(ww) - 1][1] - vscale * delta[1], delta[2]]);
+          ww.push(nx);
+        }
+        tr = ww;
+        S(ww);
+        rr = window.requestAnimationFrame(function () { tick(st, seq); });
+      };
+      tick(h, pp);
+    }
+    runLine();
+  };
 
   pngBtn.addEventListener("click", function () {
     var bbox;
